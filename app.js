@@ -449,10 +449,25 @@ if (btnHide) {
       title += "…";
     }
 
-    await sb
+        await sb
       .from("chats")
       .update({ title })
       .eq("id", newChat.id);
+
+    // 3. Обновляем сайдбар, чтобы чат появился с фолбэк-названием
+    if (typeof reloadChats === "function") await reloadChats();
+
+    // 4. Генерируем финальное название (только при создании чата)
+    const lang = localStorage.getItem("clomilu-language") || "fr";
+    try {
+      const res = await fetch(`https://elenazernova-jaunty-lake-8315.fly.dev/api/chat/${newChat.id}/generate-title?user_id=${session.user.id}&lang=${lang}`, { method: "POST" });
+      const data = await res.json();
+      if (data.status === "ok" && data.title) {
+        await reloadChats(); // Обновляем сайдбар с красивым названием
+      }
+    } catch (err) {
+      console.error("Ошибка генерации названия:", err);
+    }
 
     activeChatId = newChat.id;
     return newChat.id;
@@ -523,21 +538,6 @@ if (btnHide) {
   } catch (error) {
     typingEl.remove();
     console.error("Не удалось связаться с сервером:", error);
-  }
-
-  // ==== Генерация названия (в фоне, после того как ответ получен) ====
-  if (activeChatId) {
-    const lang = localStorage.getItem("clomilu-language") || "fr";
-    fetch(`https://elenazernova-jaunty-lake-8315.fly.dev/api/chat/${activeChatId}/generate-title?user_id=${session.user.id}&lang=${lang}`, {
-      method: "POST"
-    })
-    .then(res => res.json())
-    .then(data => {
-      if (data.status === "ok" && data.title) {
-        if (typeof reloadChats === "function") reloadChats();
-      }
-    })
-    .catch(err => console.error("Ошибка генерации названия:", err));
   }
 
   return true;
